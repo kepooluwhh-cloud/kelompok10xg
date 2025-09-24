@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="id" class="">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Jadwal Sekolah</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+    <style>
+        :root {
+            --light-bg: #f5f3ef; /* Coklat Muda */
+            --light-card-bg: #ffffff;
+            --light-text: #3d2c25;
+            --light-primary: #8d6e63;
+            --light-secondary: #a1887f;
+
+            --dark-bg: #2d3748; /* Abu-abu */
+            --dark-card-bg: #4a5568;
+            --dark-text: #e2e8f0;
+            --dark-primary: #63b3ed;
+            --dark-secondary: #4299e1;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* Tema Terang */
+        .light-theme {
+            background-color: var(--light-bg);
+            color: var(--light-text);
+        }
+        .light-theme .card { background-color: var(--light-card-bg); }
+        .light-theme .btn-primary { background-color: var(--light-primary); color: white; }
+        .light-theme .btn-secondary { background-color: var(--light-secondary); color: white; }
+        .light-theme .input-field { background-color: #e0e0e0; border-color: #c0c0c0; }
+        .light-theme .header { background-color: var(--light-card-bg); box-shadow: 0 2px 4px 0 rgba(0,0,0,0.1); }
+        .light-theme .table-header { background-color: var(--light-secondary); color: white; }
+        .light-theme .table-row:nth-child(even) { background-color: #eFEbe9; }
+
+        /* Hiasan ATK untuk tema terang */
+        .light-theme::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23a1887f' fill-opacity='0.1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            z-index: -1;
+        }
+
+
+        /* Tema Gelap */
+        .dark-theme {
+            background-color: var(--dark-bg);
+            color: var(--dark-text);
+        }
+        .dark-theme .card { background-color: var(--dark-card-bg); }
+        .dark-theme .btn-primary { background-color: var(--dark-primary); color: #1a202c; }
+        .dark-theme .btn-secondary { background-color: var(--dark-secondary); color: white; }
+        .dark-theme .input-field { background-color: #2d3748; border-color: #718096; color: var(--dark-text); }
+        .dark-theme .header { background-color: var(--dark-card-bg); box-shadow: 0 2px 4px 0 rgba(0,0,0,0.4); }
+        .dark-theme .table-header { background-color: var(--dark-secondary); color: white; }
+        .dark-theme .table-row:nth-child(even) { background-color: #2d3748; }
+
+        /* Hiasan rumus untuk tema gelap */
+        .dark-theme::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Ctext x='50%25' y='50%25' font-family='monospace' font-size='10' fill='%23e2e8f0' fill-opacity='0.1' text-anchor='middle' dominant-baseline='middle'%3EE=mc²%3C/text%3E%3Ctext x='10%25' y='80%25' font-family='monospace' font-size='12' fill='%23e2e8f0' fill-opacity='0.1' text-anchor='middle' dominant-baseline='middle' transform='rotate(-30 10 80)'%3Ea²+b²=c²%3C/text%3E%3Ctext x='85%25' y='20%25' font-family='monospace' font-size='9' fill='%23e2e8f0' fill-opacity='0.1' text-anchor='middle' dominant-baseline='middle' transform='rotate(20 85 20)'%3E∫(x)dx%3C/text%3E%3C/svg%3E");
+            z-index: -1;
+        }
+
+        /* Custom styles */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        .modal {
+            max-height: 90vh;
+        }
+    </style>
+</head>
+<body class="light-theme">
+
+    <!-- Halaman Login -->
+    <div id="login-page" class="min-h-screen flex items-center justify-center p-4">
+        <div class="card w-full max-w-md p-8 rounded-xl shadow-lg">
+            <h1 class="text-3xl font-bold text-center mb-2">Selamat Datang</h1>
+            <p class="text-center mb-6">Silakan login untuk mengakses jadwal pelajaran.</p>
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="username" class="block mb-2 font-medium">Username</label>
+                    <input type="text" id="username" class="input-field w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div class="mb-4 relative">
+                    <label for="password" class="block mb-2 font-medium">Password</label>
+                    <input type="password" id="password" class="input-field w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <button type="button" id="toggle-password" class="absolute inset-y-0 right-0 top-7 px-3 flex items-center">
+                        <!-- SVG icon for eye -->
+                        <svg id="eye-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        <svg id="eye-off-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path><line x1="2" x2="22" y1="2" y2="22"></line></svg>
+                    </button>
+                </div>
+                <div class="mb-6">
+                    <input type="checkbox" id="show-password-checkbox" class="mr-2">
+                    <label for="show-password-checkbox">Tampilkan kata sandi</label>
+                </div>
+                <p id="login-error" class="text-red-500 text-sm mb-4 h-5"></p>
+                <button type="submit" class="btn-primary w-full py-2 px-4 rounded-lg font-semibold transition-transform transform hover:scale-105">Login</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Aplikasi Utama -->
+    <div id="main-app" class="hidden">
+        <!-- Header -->
+        <header class="header sticky top-0 z-40 p-4 flex justify-between items-center">
+            <h1 class="text-2xl font-bold">Jadwal Pelajaran</h1>
+            <div class="flex items-center space-x-4">
+                <div id="user-info" class="text-right">
+                    <p class="font-semibold" id="welcome-name"></p>
+                    <p class="text-sm" id="welcome-class"></p>
+                </div>
+                <button id="theme-toggle" class="p-2 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2">
+                    <!-- Sun icon -->
+                    <svg id="sun-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>
+                     <!-- Moon icon -->
+                    <svg id="moon-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+                </button>
+                <button id="help-btn" class="btn-secondary px-4 py-2 rounded-lg font-medium">Bantuan</button>
+                <button id="settings-btn" class="btn-secondary px-4 py-2 rounded-lg font-medium hidden">Pengaturan</button>
+                <button id="logout-btn" class="btn-primary px-4 py-2 rounded-lg font-medium">Logout</button>
+            </div>
+        </header>
+
+        <!-- Konten Utama -->
+        <main class="p-4 sm:p-6 lg:p-8">
+            <div class="card p-6 rounded-xl shadow-lg">
+                <!-- Filter dan Aksi -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 items-end">
+                    <div>
+                        <label for="search-mapel" class="block mb-2 font-medium">Cari Mata Pelajaran</label>
+                        <input type="text" id="search-mapel" placeholder="Contoh: Matematika" class="input-field w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label for="filter-kelas" class="block mb-2 font-medium">Filter per Kelas</label>
+                        <select id="filter-kelas" class="input-field w-full px-4 py-2 border rounded-lg">
+                            <option value="semua">Semua Kelas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filter-tanggal" class="block mb-2 font-medium">Tanggal</label>
+                        <input type="date" id="filter-tanggal" class="input-field w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div class="flex space-x-2">
+                         <button id="export-btn" class="btn-secondary w-full py-2 px-4 rounded-lg font-semibold flex items-center justify-center space-x-2">
+                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                             <span>Ekspor</span>
+                         </button>
+                         <label for="import-input" id="import-btn-label" class="btn-secondary w-full py-2 px-4 rounded-lg font-semibold flex items-center justify-center space-x-2 cursor-pointer">
+                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            <span>Impor</span>
+                        </label>
+                        <input type="file" id="import-input" class="hidden" accept=".xlsx, .xls, .csv">
+                    </div>
+                </div>
+
+                <!-- Tabel Jadwal -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="table-header">
+                                <th class="p-3">Hari</th>
+                                <th class="p-3">Tanggal</th>
+                                <th class="p-3">Jam</th>
+                                <th class="p-3">Mata Pelajaran</th>
+                                <th class="p-3">Guru</th>
+                                <th class="p-3">Kelas</th>
+                            </tr>
+                        </thead>
+                        <tbody id="schedule-body">
+                            <!-- Data jadwal akan diisi oleh JavaScript -->
+                        </tbody>
+                    </table>
+                    <p id="no-data" class="text-center py-8 hidden">Tidak ada jadwal yang cocok dengan filter Anda.</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Bantuan -->
+    <div id="help-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+        <div class="card w-full max-w-lg p-6 rounded-xl shadow-lg relative">
+            <h2 class="text-2xl font-bold mb-4">Cara Menggunakan Aplikasi</h2>
+            <ul class="list-disc list-inside space-y-2">
+                <li>Gunakan menu <strong>Filter per Kelas</strong> untuk melihat jadwal kelas tertentu.</li>
+                <li>Gunakan kolom <strong>Cari Mata Pelajaran</strong> untuk menemukan pelajaran spesifik.</li>
+                <li>Pilih <strong>Tanggal</strong> untuk melihat jadwal pada hari tersebut.</li>
+                <li>Tombol <strong>Ekspor</strong> akan mengunduh jadwal dalam format Excel.</li>
+                <li>Tombol <strong>Impor</strong> (hanya admin) digunakan untuk mengunggah jadwal baru dari file Excel.</li>
+                <li>Admin dapat mengakses menu <strong>Pengaturan</strong> untuk mengelola jadwal dan pengguna.</li>
+            </ul>
+            <button id="close-help-modal" class="btn-primary absolute top-4 right-4 p-2 rounded-full">
+                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+        </div>
+    </div>
+    
+    <!-- Modal Pengaturan (Hanya Admin) -->
+    <div id="settings-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+        <div class="card modal w-full max-w-4xl p-6 rounded-xl shadow-lg relative flex flex-col">
+             <button id="close-settings-modal" class="btn-primary absolute top-4 right-4 p-2 rounded-full z-10">
+                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <h2 class="text-2xl font-bold mb-4">Pengaturan Admin</h2>
+            
+            <!-- Tabs -->
+            <div class="border-b border-gray-200 dark:border-gray-700 mb-4">
+                <nav class="flex space-x-4" aria-label="Tabs">
+                    <button class="setting-tab-btn tab-active" data-tab="jadwal">Kelola Jadwal</button>
+                    <button class="setting-tab-btn" data-tab="pengguna">Kelola Pengguna</button>
+                    <button class="setting-tab-btn" data-tab="riwayat">Riwayat Login</button>
+                </nav>
+            </div>
+            
+            <div class="flex-grow overflow-y-auto pr-2">
+                <!-- Konten Tab Kelola Jadwal -->
+                <div id="tab-content-jadwal" class="setting-tab-content">
+                    <h3 class="font-bold text-lg mb-2">Tambah / Edit Jadwal</h3>
+                    <form id="schedule-form" class="grid grid-cols-2 gap-4 mb-4">
+                        <input type="hidden" id="schedule-id">
+                        <input type="date" id="schedule-date" class="input-field" required>
+                        <input type="text" id="schedule-subject" placeholder="Mata Pelajaran" class="input-field" required>
+                        <input type="time" id="schedule-start-time" class="input-field" required>
+                        <input type="time" id="schedule-end-time" class="input-field" required>
+                        <input type="text" id="schedule-teacher" placeholder="Nama Guru" class="input-field" required>
+                        <input type="text" id="schedule-class" placeholder="Kelas (Contoh: X-G)" class="input-field" required>
+                        <div class="col-span-2 flex justify-end space-x-2">
+                            <button type="submit" class="btn-primary px-4 py-2 rounded-lg">Simpan Jadwal</button>
+                            <button type="button" id="clear-schedule-form" class="btn-secondary px-4 py-2 rounded-lg">Batal</button>
+                        </div>
+                    </form>
+                    <div class="overflow-auto max-h-64">
+                        <table class="w-full text-left">
+                            <thead class="sticky top-0 table-header"><tr><th class="p-2">Tanggal</th><th class="p-2">Mapel</th><th class="p-2">Jam</th><th class="p-2">Aksi</th></tr></thead>
+                            <tbody id="schedule-list-admin"></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Konten Tab Kelola Pengguna -->
+                <div id="tab-content-pengguna" class="setting-tab-content hidden">
+                    <h3 class="font-bold text-lg mb-2">Tambah / Edit Pengguna</h3>
+                    <form id="user-form" class="grid grid-cols-2 gap-4 mb-4">
+                         <input type="hidden" id="user-id">
+                        <input type="text" id="user-username" placeholder="Username" class="input-field" required>
+                        <input type="text" id="user-password" placeholder="Password" class="input-field" required>
+                        <input type="text" id="user-name" placeholder="Nama Lengkap" class="input-field" required>
+                        <select id="user-role" class="input-field" required><option value="siswa">Siswa</option><option value="guru">Guru</option><option value="admin">Admin</option></select>
+                        <input type="text" id="user-class" placeholder="Kelas (jika siswa)" class="input-field">
+                        <div class="col-span-2 flex justify-end space-x-2">
+                             <button type="submit" class="btn-primary px-4 py-2 rounded-lg">Simpan Pengguna</button>
+                             <button type="button" id="clear-user-form" class="btn-secondary px-4 py-2 rounded-lg">Batal</button>
+                        </div>
+                    </form>
+                    <div class="overflow-auto max-h-64">
+                         <table class="w-full text-left">
+                            <thead class="sticky top-0 table-header"><tr><th class="p-2">Username</th><th class="p-2">Nama</th><th class="p-2">Role</th><th class="p-2">Aksi</th></tr></thead>
+                            <tbody id="user-list-admin"></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Konten Tab Riwayat Login -->
+                <div id="tab-content-riwayat" class="setting-tab-content hidden">
+                    <h3 class="font-bold text-lg mb-2">Pengguna yang Telah Login</h3>
+                    <div class="overflow-auto max-h-96">
+                        <table class="w-full text-left">
+                           <thead class="sticky top-0 table-header"><tr><th class="p-2">Username</th><th class="p-2">Waktu Login</th></tr></thead>
+                            <tbody id="login-history-list"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // --- DATABASE SEMENTARA (diganti dengan database sungguhan seperti Firestore pada aplikasi nyata) ---
+        let users = [
+            { id: 1, username: 'siswa', password: '123456', role: 'siswa', name: 'Budi Darmawan', class: 'X-G' },
+            { id: 2, username: 'guru', password: '12345', role: 'guru', name: 'Siti Aminah, S.Pd.', class: null },
+            { id: 3, username: 'admin U', password: '12345', role: 'admin', name: 'Admin Utama', class: null }
+        ];
+
+        let schedules = [
+            { id: 1, date: '2025-09-17', startTime: '07:00', endTime: '08:30', subject: 'Matematika Wajib', teacher: 'Siti Aminah, S.Pd.', class: 'X-G' },
+            { id: 2, date: '2025-09-17', startTime: '08:30', endTime: '10:00', subject: 'Bahasa Indonesia', teacher: 'Bambang Susilo, S.Pd.', class: 'X-G' },
+            { id: 3, date: '2025-09-17', startTime: '10:00', endTime: '10:30', subject: 'Istirahat', teacher: '-', class: 'Semua' },
+            { id: 4, date: '2025-09-17', startTime: '10:30', endTime: '12:00', subject: 'Fisika', teacher: 'Endang Pujiastuti, M.Si.', class: 'X-G' },
+            { id: 5, date: '2025-09-18', startTime: '07:00', endTime: '08:30', subject: 'Biologi', teacher: 'Ahmad Fauzi, S.Si.', class: 'X-H' },
+            { id: 6, date: '2025-09-18', startTime: '08:30', endTime: '10:00', subject: 'Kimia', teacher: 'Rina Marlina, S.T.', class: 'X-H' },
+        ];
+        
+        let loginHistory = [];
+        let currentUser = null;
+        let notificationInterval;
+
+        // --- ELEMEN DOM ---
+        const loginPage = document.getElementById('login-page');
+        const mainApp = document.getElementById('main-app');
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const showPasswordCheckbox = document.getElementById('show-password-checkbox');
+        const togglePasswordBtn = document.getElementById('toggle-password');
+        
+        const welcomeName = document.getElementById('welcome-name');
+        const welcomeClass = document.getElementById('welcome-class');
+        const settingsBtn = document.getElementById('settings-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        const searchMapelInput = document.getElementById('search-mapel');
+        const filterKelasSelect = document.getElementById('filter-kelas');
+        const filterTanggalInput = document.getElementById('filter-tanggal');
+        const scheduleBody = document.getElementById('schedule-body');
+        const noData = document.getElementById('no-data');
+
+        const themeToggle = document.getElementById('theme-toggle');
+        const sunIcon = document.getElementById('sun-icon');
+        const moonIcon = document.getElementById('moon-icon');
+        const body = document.body;
+
+        const helpBtn = document.getElementById('help-btn');
+        const helpModal = document.getElementById('help-modal');
+        const closeHelpModalBtn = document.getElementById('close-help-modal');
+
+        const settingsModal = document.getElementById('settings-modal');
+        const closeSettingsModalBtn = document.getElementById('close-settings-modal');
+        
+        // Settings elements
+        const scheduleForm = document.getElementById('schedule-form');
+        const userForm = document.getElementById('user-form');
+        const clearScheduleFormBtn = document.getElementById('clear-schedule-form');
+        const clearUserFormBtn = document.getElementById('clear-user-form');
+        const scheduleListAdmin = document.getElementById('schedule-list-admin');
+        const userListAdmin = document.getElementById('user-list-admin');
+        const loginHistoryList = document.getElementById('login-history-list');
+        const settingTabBtns = document.querySelectorAll('.setting-tab-btn');
+        const settingTabContents = document.querySelectorAll('.setting-tab-content');
+        
+        const exportBtn = document.getElementById('export-btn');
+        const importInput = document.getElementById('import-input');
+        const importBtnLabel = document.getElementById('import-btn-label');
+        
+        // --- INISIALISASI ---
+        init();
+
+        function init() {
+            setupEventListeners();
+            initializeTheme();
+            populateKelasFilter();
+            // Set tanggal hari ini sebagai default
+            const today = new Date().toISOString().split('T')[0];
+            filterTanggalInput.value = today;
+        }
+
+        function setupEventListeners() {
+            loginForm.addEventListener('submit', handleLogin);
+            logoutBtn.addEventListener('click', handleLogout);
+            showPasswordCheckbox.addEventListener('change', togglePasswordVisibility);
+            togglePasswordBtn.addEventListener('click', () => {
+                showPasswordCheckbox.checked = !showPasswordCheckbox.checked;
+                togglePasswordVisibility();
+            });
+
+            themeToggle.addEventListener('click', switchTheme);
+            
+            searchMapelInput.addEventListener('input', renderSchedule);
+            filterKelasSelect.addEventListener('change', renderSchedule);
+            filterTanggalInput.addEventListener('change', renderSchedule);
+
+            helpBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
+            closeHelpModalBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
+
+            settingsBtn.addEventListener('click', openSettingsModal);
+            closeSettingsModalBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+
+            settingTabBtns.forEach(btn => btn.addEventListener('click', switchTab));
+            
+            scheduleForm.addEventListener('submit', handleScheduleForm);
+            clearScheduleFormBtn.addEventListener('click', clearScheduleForm);
+            userForm.addEventListener('submit', handleUserForm);
+            clearUserFormBtn.addEventListener('click', clearUserForm);
+            
+            exportBtn.addEventListener('click', exportToExcel);
+            importInput.addEventListener('change', importFromExcel);
+        }
+
+        // --- FUNGSI AUTENTIKASI ---
+        function handleLogin(e) {
+            e.preventDefault();
+            const username = usernameInput.value;
+            const password = passwordInput.value;
+            const user = users.find(u => u.username === username && u.password === password);
+
+            if (user) {
+                currentUser = user;
+                loginHistory.push({ username: user.username, time: new Date().toLocaleString('id-ID') });
+                loginPage.classList.add('hidden');
+                mainApp.classList.remove('hidden');
+                renderAppForUser();
+                loginError.textContent = '';
+                passwordInput.value = ''; // Kosongkan password setelah login
+            } else {
+                loginError.textContent = 'Username atau password salah.';
+            }
+        }
+
+        function handleLogout() {
+            currentUser = null;
+            loginPage.classList.remove('hidden');
+            mainApp.classList.add('hidden');
+            clearInterval(notificationInterval);
+        }
+
+        function togglePasswordVisibility() {
+            const isChecked = showPasswordCheckbox.checked;
+            passwordInput.type = isChecked ? 'text' : 'password';
+            document.getElementById('eye-icon').classList.toggle('hidden', isChecked);
+            document.getElementById('eye-off-icon').classList.toggle('hidden', !isChecked);
+        }
+
+        // --- RENDER TAMPILAN ---
+        function renderAppForUser() {
+            welcomeName.textContent = currentUser.name;
+            welcomeClass.textContent = currentUser.role === 'siswa' ? `Kelas: ${currentUser.class}` : `Posisi: ${currentUser.role.charAt(0).toUpperCase() + currentUser.role.slice(1)}`;
+            
+            if (currentUser.role === 'admin') {
+                settingsBtn.classList.remove('hidden');
+                importBtnLabel.classList.remove('hidden');
+            } else {
+                settingsBtn.classList.add('hidden');
+                importBtnLabel.classList.add('hidden');
+            }
+            
+            if (currentUser.role === 'siswa'){
+                 filterKelasSelect.value = currentUser.class;
+                 filterKelasSelect.disabled = true;
+            } else {
+                filterKelasSelect.disabled = false;
+            }
+
+            renderSchedule();
+            startNotificationChecker();
+        }
+
+        function populateKelasFilter() {
+            const kelasList = [...new Set(schedules.map(s => s.class).filter(c => c !== 'Semua'))];
+            kelasList.sort();
+            filterKelasSelect.innerHTML = '<option value="semua">Semua Kelas</option>';
+            kelasList.forEach(kelas => {
+                const option = document.createElement('option');
+                option.value = kelas;
+                option.textContent = kelas;
+                filterKelasSelect.appendChild(option);
+            });
+        }
+        
+        function getDayName(dateString) {
+            const date = new Date(dateString + 'T00:00:00');
+            return date.toLocaleDateString('id-ID', { weekday: 'long' });
+        }
+        
+        function renderSchedule() {
+            const searchMapel = searchMapelInput.value.toLowerCase();
+            const filterKelas = filterKelasSelect.value;
+            const filterTanggal = filterTanggalInput.value;
+
+            const filteredSchedules = schedules.filter(s => {
+                const mapelMatch = s.subject.toLowerCase().includes(searchMapel);
+                const kelasMatch = filterKelas === 'semua' || s.class === filterKelas || s.class === 'Semua';
+                const tanggalMatch = !filterTanggal || s.date === filterTanggal;
+                return mapelMatch && kelasMatch && tanggalMatch;
+            }).sort((a, b) => {
+                if (a.date < b.date) return -1;
+                if (a.date > b.date) return 1;
+                if (a.startTime < b.startTime) return -1;
+                if (a.startTime > b.startTime) return 1;
+                return 0;
+            });
+
+            scheduleBody.innerHTML = '';
+            if (filteredSchedules.length > 0) {
+                noData.classList.add('hidden');
+                filteredSchedules.forEach(s => {
+                    const row = document.createElement('tr');
+                    row.className = 'border-b table-row';
+                    row.innerHTML = `
+                        <td class="p-3">${getDayName(s.date)}</td>
+                        <td class="p-3">${new Date(s.date + 'T00:00:00').toLocaleDateString('id-ID', {day: '2-digit', month: 'long', year: 'numeric'})}</td>
+                        <td class="p-3">${s.startTime} - ${s.endTime}</td>
+                        <td class="p-3 font-semibold">${s.subject}</td>
+                        <td class="p-3">${s.teacher}</td>
+                        <td class="p-3">${s.class}</td>
+                    `;
+                    scheduleBody.appendChild(row);
+                });
+            } else {
+                noData.classList.remove('hidden');
+            }
+        }
+        
+        // --- FUNGSI NOTIFIKASI ---
+        function startNotificationChecker() {
+             if (Notification.permission !== 'granted') {
+                Notification.requestPermission();
+            }
+            notificationInterval = setInterval(checkAndSendNotifications, 60000); // Cek setiap menit
+        }
+
+        function checkAndSendNotifications() {
+            if (Notification.permission !== 'granted') return;
+
+            const now = new Date();
+            const today = now.toISOString().split('T')[0];
+            const currentTime = now.toTimeString().slice(0, 5);
+
+            schedules.forEach(s => {
+                if(s.date === today && s.subject !== 'Istirahat') {
+                    // Cek jika kelas akan mulai dalam 5 menit
+                    const startTime = new Date(`${s.date}T${s.startTime}`);
+                    const diffMinutes = (startTime - now) / 60000;
+                    
+                    if(diffMinutes > 4 && diffMinutes <= 5) {
+                        new Notification(`Pengingat Jadwal`, {
+                            body: `Pelajaran ${s.subject} di kelas ${s.class} akan dimulai pukul ${s.startTime}.`,
+                            icon: 'https://placehold.co/64x64/63b3ed/white?text=S'
+                        });
+                    }
+                }
+            });
+        }
+
+        // --- FUNGSI TEMA ---
+        function initializeTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            if (savedTheme === 'dark') {
+                body.classList.remove('light-theme');
+                body.classList.add('dark-theme');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            } else {
+                body.classList.remove('dark-theme');
+                body.classList.add('light-theme');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            }
+        }
+
+        function switchTheme() {
+            if (body.classList.contains('light-theme')) {
+                body.classList.replace('light-theme', 'dark-theme');
+                localStorage.setItem('theme', 'dark');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            } else {
+                body.classList.replace('dark-theme', 'light-theme');
+                localStorage.setItem('theme', 'light');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            }
+        }
+
+        // --- PENGATURAN (ADMIN) ---
+        function openSettingsModal() {
+            settingsModal.classList.remove('hidden');
+            renderAdminLists();
+        }
+
+        function switchTab(e) {
+            const targetTab = e.target.dataset.tab;
+            settingTabBtns.forEach(btn => btn.classList.remove('tab-active'));
+            e.target.classList.add('tab-active');
+
+            settingTabContents.forEach(content => {
+                if (content.id === `tab-content-${targetTab}`) {
+                    content.classList.remove('hidden');
+                } else {
+                    content.classList.add('hidden');
+                }
+            });
+        }
+
+        function renderAdminLists() {
+            // Render list jadwal
+            scheduleListAdmin.innerHTML = '';
+            schedules.forEach(s => {
+                const row = document.createElement('tr');
+                row.className = 'border-b';
+                row.innerHTML = `
+                    <td class="p-2">${s.date}</td>
+                    <td class="p-2">${s.subject} (${s.class})</td>
+                    <td class="p-2">${s.startTime}-${s.endTime}</td>
+                    <td class="p-2 space-x-1">
+                        <button class="edit-schedule-btn text-blue-400" data-id="${s.id}">Edit</button>
+                        <button class="delete-schedule-btn text-red-400" data-id="${s.id}">Hapus</button>
+                    </td>
+                `;
+                scheduleListAdmin.appendChild(row);
+            });
+
+            // Render list pengguna
+            userListAdmin.innerHTML = '';
+            users.forEach(u => {
+                 const row = document.createElement('tr');
+                 row.className = 'border-b';
+                 row.innerHTML = `
+                    <td class="p-2">${u.username}</td>
+                    <td class="p-2">${u.name}</td>
+                    <td class="p-2">${u.role}</td>
+                    <td class="p-2 space-x-1">
+                        <button class="edit-user-btn text-blue-400" data-id="${u.id}">Edit</button>
+                        <button class="delete-user-btn text-red-400" data-id="${u.id}">Hapus</button>
+                    </td>
+                 `;
+                 userListAdmin.appendChild(row);
+            });
+            
+            // Render riwayat login
+            loginHistoryList.innerHTML = '';
+            loginHistory.slice().reverse().forEach(h => {
+                const row = document.createElement('tr');
+                row.className = 'border-b';
+                row.innerHTML = `
+                    <td class="p-2">${h.username}</td>
+                    <td class="p-2">${h.time}</td>
+                `;
+                loginHistoryList.appendChild(row);
+            });
+            
+            // Add event listeners for edit/delete buttons
+            document.querySelectorAll('.edit-schedule-btn').forEach(btn => btn.addEventListener('click', editSchedule));
+            document.querySelectorAll('.delete-schedule-btn').forEach(btn => btn.addEventListener('click', deleteSchedule));
+            document.querySelectorAll('.edit-user-btn').forEach(btn => btn.addEventListener('click', editUser));
+            document.querySelectorAll('.delete-user-btn').forEach(btn => btn.addEventListener('click', deleteUser));
+        }
+
+        // Kelola Jadwal
+        function handleScheduleForm(e) {
+            e.preventDefault();
+            const id = document.getElementById('schedule-id').value;
+            const scheduleData = {
+                date: document.getElementById('schedule-date').value,
+                startTime: document.getElementById('schedule-start-time').value,
+                endTime: document.getElementById('schedule-end-time').value,
+                subject: document.getElementById('schedule-subject').value,
+                teacher: document.getElementById('schedule-teacher').value,
+                class: document.getElementById('schedule-class').value,
+            };
+
+            if (id) { // Edit
+                const index = schedules.findIndex(s => s.id == id);
+                schedules[index] = { ...schedules[index], ...scheduleData };
+            } else { // Tambah baru
+                scheduleData.id = schedules.length > 0 ? Math.max(...schedules.map(s => s.id)) + 1 : 1;
+                schedules.push(scheduleData);
+            }
+
+            clearScheduleForm();
+            renderAdminLists();
+            renderSchedule();
+            populateKelasFilter();
+        }
+
+        function clearScheduleForm() {
+            scheduleForm.reset();
+            document.getElementById('schedule-id').value = '';
+        }
+        
+        function editSchedule(e) {
+            const id = e.target.dataset.id;
+            const schedule = schedules.find(s => s.id == id);
+            document.getElementById('schedule-id').value = schedule.id;
+            document.getElementById('schedule-date').value = schedule.date;
+            document.getElementById('schedule-start-time').value = schedule.startTime;
+            document.getElementById('schedule-end-time').value = schedule.endTime;
+            document.getElementById('schedule-subject').value = schedule.subject;
+            document.getElementById('schedule-teacher').value = schedule.teacher;
+            document.getElementById('schedule-class').value = schedule.class;
+        }
+
+        function deleteSchedule(e) {
+            const id = e.target.dataset.id;
+            schedules = schedules.filter(s => s.id != id);
+            renderAdminLists();
+            renderSchedule();
+            populateKelasFilter();
+        }
+
+        // Kelola Pengguna
+        function handleUserForm(e) {
+            e.preventDefault();
+            const id = document.getElementById('user-id').value;
+            const userData = {
+                username: document.getElementById('user-username').value,
+                password: document.getElementById('user-password').value,
+                name: document.getElementById('user-name').value,
+                role: document.getElementById('user-role').value,
+                class: document.getElementById('user-class').value,
+            };
+            if (userData.role !== 'siswa') userData.class = null;
+
+            if (id) { // Edit
+                 const index = users.findIndex(u => u.id == id);
+                 users[index] = { ...users[index], ...userData };
+            } else { // Tambah baru
+                 userData.id = users.length > 0 ? Math.max(...users.map(u => u.id)) + 1 : 1;
+                 users.push(userData);
+            }
+            clearUserForm();
+            renderAdminLists();
+        }
+
+        function clearUserForm() {
+            userForm.reset();
+            document.getElementById('user-id').value = '';
+        }
+
+        function editUser(e) {
+            const id = e.target.dataset.id;
+            const user = users.find(u => u.id == id);
+            document.getElementById('user-id').value = user.id;
+            document.getElementById('user-username').value = user.username;
+            document.getElementById('user-password').value = user.password;
+            document.getElementById('user-name').value = user.name;
+            document.getElementById('user-role').value = user.role;
+            document.getElementById('user-class').value = user.class || '';
+        }
+
+        function deleteUser(e) {
+            const id = e.target.dataset.id;
+            if (id == currentUser.id) {
+                alert("Anda tidak bisa menghapus akun yang sedang digunakan.");
+                return;
+            }
+            users = users.filter(u => u.id != id);
+            renderAdminLists();
+        }
+        
+        // --- EKSPOR & IMPOR DATA ---
+        function exportToExcel() {
+            const worksheetData = schedules.map(s => ({
+                Hari: getDayName(s.date),
+                Tanggal: s.date,
+                Jam_Mulai: s.startTime,
+                Jam_Selesai: s.endTime,
+                Mata_Pelajaran: s.subject,
+                Guru: s.teacher,
+                Kelas: s.class
+            }));
+            const worksheet = XLSX.utils.json_to_sheet(worksheetData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Jadwal");
+            XLSX.writeFile(workbook, "Jadwal_Sekolah.xlsx");
+        }
+        
+        function importFromExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet);
+                
+                // Hapus jadwal lama dan ganti dengan yang baru
+                schedules = [];
+                let nextId = 1;
+                jsonData.forEach(row => {
+                     schedules.push({
+                        id: nextId++,
+                        date: excelDateToJSDate(row.Tanggal),
+                        startTime: row.Jam_Mulai,
+                        endTime: row.Jam_Selesai,
+                        subject: row.Mata_Pelajaran,
+                        teacher: row.Guru,
+                        class: row.Kelas
+                     });
+                });
+                
+                alert(`${jsonData.length} jadwal berhasil diimpor!`);
+                renderSchedule();
+                populateKelasFilter();
+                renderAdminLists();
+            };
+            reader.readAsArrayBuffer(file);
+             // Reset input file
+            event.target.value = '';
+        }
+        
+        // Helper untuk konversi tanggal dari Excel
+        function excelDateToJSDate(excelDate) {
+            if (typeof excelDate === 'string') return excelDate;
+            const date = new Date((excelDate - (25567 + 2)) * 86400 * 1000);
+            return date.toISOString().split('T')[0];
+        }
+
+    });
+    </script>
+</body>
+</html>
